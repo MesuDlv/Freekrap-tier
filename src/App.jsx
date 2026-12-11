@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import cfg from './creators.json';
 import TierMaker from './TierMaker.jsx';
+import { AccountButton, AuthModal } from './AuthModal.jsx';
 
 // Foto de perfil del canal; si no hay (o no carga), muestra la inicial.
 function Avatar({ src, name }) {
@@ -73,6 +74,7 @@ export default function App() {
       : null;
     return (
       <div className="wrap">
+        <AccountButton /><AuthModal />
         <TierMaker
           key={category.storage}
           title={category.title}
@@ -87,6 +89,7 @@ export default function App() {
 
   return (
     <div className="wrap">
+      <AccountButton /><AuthModal />
       <h1>Freekrap Tier</h1>
       <p className="muted">
         {data.raps.length} raps de 2026 · actualizado {new Date(data.generatedAt).toLocaleString('es-CO')}

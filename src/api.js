@@ -1,13 +1,16 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
+// Acepta la URL con o sin barra final y con o sin "/rest/v1" (Supabase la muestra de ambas formas).
+const BASE = String(SUPABASE_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
+
 export const apiConfigured =
-  Boolean(SUPABASE_URL && SUPABASE_ANON_KEY) &&
-  !SUPABASE_URL.includes('TU-PROYECTO') && SUPABASE_ANON_KEY !== 'TU_CLAVE_PUBLICA';
+  Boolean(BASE && SUPABASE_ANON_KEY) &&
+  !BASE.includes('TU-PROYECTO') && SUPABASE_ANON_KEY !== 'TU_CLAVE_PUBLICA';
 
 const headers = { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
 
 async function rpc(fn, args) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+  const res = await fetch(`${BASE}/rest/v1/rpc/${fn}`, {
     method: 'POST', headers, body: JSON.stringify(args),
   });
   const body = await res.json().catch(() => null);
@@ -30,7 +33,7 @@ export const saveTierlist = (id, category, description, data) =>
 export async function getTierlist(name, category) {
   const q = `name_key=eq.${encodeURIComponent(name.toLowerCase())}&category=eq.${encodeURIComponent(category)}`
     + '&select=description,data,updated_at&limit=1';
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/tierlists_public?${q}`, { headers });
+  const res = await fetch(`${BASE}/rest/v1/tierlists_public?${q}`, { headers });
   if (!res.ok) throw new Error(`http_${res.status}`);
   const rows = await res.json();
   return rows[0] || null;

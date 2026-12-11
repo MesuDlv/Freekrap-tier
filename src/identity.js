@@ -38,3 +38,17 @@ export function newToken() {
 }
 export const formatToken = (t) => t.match(/.{1,4}/g).join('-').toUpperCase();
 export const normalizeToken = (s) => s.replace(/[\s-]/g, '').toLowerCase();
+
+// Ventana emergente de cuenta (crear nombre / entrar / ver código / salir).
+// Cualquier parte de la app puede abrirla; `onDone` se ejecuta al iniciar sesión.
+let modal = { open: false, onDone: null };
+const modalListeners = new Set();
+const notifyModal = () => modalListeners.forEach((l) => l());
+export function openAuthModal(onDone = null) { modal = { open: true, onDone }; notifyModal(); }
+export function closeAuthModal() { modal = { open: false, onDone: null }; notifyModal(); }
+export function useAuthModal() {
+  return useSyncExternalStore(
+    (cb) => { modalListeners.add(cb); return () => modalListeners.delete(cb); },
+    () => modal,
+  );
+}

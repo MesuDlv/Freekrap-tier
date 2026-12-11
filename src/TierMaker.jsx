@@ -5,8 +5,8 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import SavePanel from './SavePanel.jsx';
-import { useIdentity } from './identity.js';
+import SaveBar from './SaveBar.jsx';
+import { openAuthModal, useIdentity } from './identity.js';
 import { apiConfigured, getTierlist, saveTierlist } from './api.js';
 
 // Filas por defecto. Los nombres (S, A, B...) los puede cambiar la persona.
@@ -188,6 +188,15 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity?.name, category]);
 
+  // Al terminar de clasificar todo, si aún no tienes nombre, se abre la ventana para crearlo.
+  const bankLen = state.containers.bank.length;
+  const prevBank = useRef(bankLen);
+  useEffect(() => {
+    if (prevBank.current > 0 && bankLen === 0 && apiConfigured && !identity) openAuthModal();
+    prevBank.current = bankLen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bankLen]);
+
   async function publish() {
     const payload = toPayload(state);
     const description = state.description.trim();
@@ -249,6 +258,21 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
     setSelectedId(null);
   }
 
+  // Tocar un rap: lo selecciona. Si ya había otro seleccionado, ese otro se coloca
+  // en la posición del rap tocado (así se puede ordenar sin arrastrar, también en filas llenas).
+  function tapTile(id) {
+    if (!selectedId || selectedId === id) { setSelectedId((p) => (p === id ? null : id)); return; }
+    setContainers((c) => {
+      const to = findContainer(id, c);
+      const next = {};
+      for (const k of Object.keys(c)) next[k] = c[k].filter((x) => x !== selectedId);
+      const at = next[to].indexOf(id);
+      next[to] = [...next[to].slice(0, at), selectedId, ...next[to].slice(at)];
+      return next;
+    });
+    setSelectedId(null);
+  }
+
   function reset() {
     if (!window.confirm('¿Reiniciar esta tier list? Se pierde lo que llevas.')) return;
     setState({
@@ -291,7 +315,7 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
               </div>
               <DropZone id={t.id} ids={containers[t.id]} className="tier-drop" onClickZone={() => placeSelectedIn(t.id)}>
                 {containers[t.id].map((id) => (
-                  <SortableTile key={id} rap={rapById[id]} selected={selectedId === id} onSelect={(x) => setSelectedId((p) => (p === x ? null : x))} />
+                  <SortableTile key={id} rap={rapById[id]} selected={selectedId === id} onSelect={tapTile} />
                 ))}
               </DropZone>
             </div>
@@ -304,7 +328,7 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         </div>
         <DropZone id="bank" ids={containers.bank} className="bank" onClickZone={() => placeSelectedIn('bank')}>
           {containers.bank.map((id) => (
-            <SortableTile key={id} rap={rapById[id]} caption={caption(rapById[id])} selected={selectedId === id} onSelect={(x) => setSelectedId((p) => (p === x ? null : x))} />
+            <SortableTile key={id} rap={rapById[id]} caption={caption(rapById[id])} selected={selectedId === id} onSelect={tapTile} />
           ))}
         </DropZone>
 
@@ -313,7 +337,8 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         </DragOverlay>
       </DndContext>
 
-      <SavePanel
+      <SaveBar
+        title={title}
         description={state.description}
         onDescription={(v) => setState((s) => ({ ...s, description: v }))}
         placedCount={placedCount}

@@ -105,10 +105,38 @@ a.card { display: block; text-decoration: none; }
   font-family: var(--font-title); font-size: 28px; color: var(--accent);
 }
 
-/* ---------- Publicar (nombre único + descripción) ---------- */
-.save { margin-top: 36px; padding: 18px; background: var(--bg-panel); border: 1px solid var(--line); border-radius: 12px; }
-.save .section-title { margin-top: 0; }
-.save code { font-family: var(--font-mono); color: var(--accent); }
+/* ---------- Cuenta (botón arriba a la derecha) y ventanas emergentes ---------- */
+.wrap { position: relative; }
+.wrap h1, .tm-head h1 { padding-right: 56px; }
+.acct {
+  position: absolute; top: 24px; right: 16px; width: 42px; height: 42px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5;
+  background: var(--bg-panel); color: var(--muted); border: 2px solid var(--line);
+  font-family: var(--font-title); font-size: 18px; transition: border-color .12s, color .12s;
+}
+.acct:hover { border-color: var(--accent); color: var(--ink); }
+.acct.on { color: var(--accent); border-color: var(--accent); }
+
+.overlay {
+  position: fixed; inset: 0; z-index: 50; background: rgba(5, 4, 12, .78);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.modal {
+  position: relative; width: 100%; max-width: 460px; max-height: 90vh; overflow: auto;
+  background: var(--bg-panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px;
+}
+.modal h2 { margin: 0 32px 12px 0; font-size: 20px; color: var(--accent); }
+.modal p { margin: 8px 0; line-height: 1.45; }
+.modal .x {
+  position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer;
+}
+.modal .x:hover { color: var(--ink); background: var(--bg-panel-2); }
+.modal code { font-family: var(--font-mono); color: var(--accent); }
+.modal .field { display: block; width: 100%; margin: 8px 0; }
+
+/* ---------- Guardar ---------- */
+.save { margin-top: 28px; }
 .save .muted { margin: 8px 0; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .field {
@@ -124,15 +152,14 @@ textarea.desc { width: 100%; resize: vertical; display: block; }
   font-family: var(--font-title); font-size: 14px; cursor: pointer;
 }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-.id-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.id-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 .id-tabs button {
   background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 8px;
   padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer;
 }
 .id-tabs button.on { color: var(--ink); border-color: var(--accent); }
-.who { margin: 0 0 8px; }
-.link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 13px; margin-left: 12px; cursor: pointer; text-decoration: underline; padding: 0; }
-.code-box { background: var(--bg); border: 1px dashed var(--accent); border-radius: 10px; padding: 12px; margin: 8px 0 12px; }
+.link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; padding: 0; }
+.code-box { background: var(--bg); border: 1px dashed var(--accent); border-radius: 10px; padding: 12px; margin: 10px 0; }
 .code { font-family: var(--font-mono); font-size: 17px; letter-spacing: .06em; word-break: break-all; margin-bottom: 8px; }
 .err { color: var(--tier-s); margin: 10px 0 0; }
 .ok { color: var(--tier-d); margin: 10px 0 0; }
