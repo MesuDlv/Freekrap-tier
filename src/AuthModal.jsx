@@ -122,7 +122,7 @@ function AuthInner({ onDone }) {
       </div>
       {tab === 'claim' ? (
         <>
-          <p className="muted">Tu nombre es único, como en Pokémon Showdown. Con él podrás volver a editar tus tier lists cuando salgan raps nuevos.</p>
+          <p className="muted">Tu nombre es único. Con él podrás volver a editar tus tier lists cuando salgan raps nuevos.</p>
           <input className="field" autoFocus placeholder="Tu nombre (3–20: letras, números, _ . -)" value={name} maxLength={20}
             onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && name.trim() && claim()} />
           <div className="row"><button className="btn" disabled={busy || !name.trim()} onClick={claim}>{busy ? 'Reservando…' : 'Reservar nombre'}</button></div>

@@ -47,5 +47,12 @@ const MESSAGES = {
   invalid_data: 'No se pudo guardar: datos no válidos.',
   invalid_category: 'Categoría no válida.',
 };
-export const errorText = (e) =>
-  MESSAGES[e?.code] || 'No se pudo conectar con el servidor. Revisa tu internet e inténtalo de nuevo.';
+export const errorText = (e) => {
+  const code = String(e?.code || '');
+  if (MESSAGES[code]) return MESSAGES[code];
+  // 404 en las funciones = la base de datos todavía no tiene el esquema (schema.sql).
+  if (code === 'http_404' || code.includes('Could not find the function')) {
+    return 'La base de datos aún no está lista: falta ejecutar schema.sql en Supabase.';
+  }
+  return 'No se pudo conectar con el servidor. Revisa tu internet e inténtalo de nuevo.';
+};
