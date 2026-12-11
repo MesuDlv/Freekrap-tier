@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors,
   pointerWithin, closestCenter, useDroppable,
@@ -39,6 +39,36 @@ function buildInitialState(raps, storageKey) {
   containers.bank = [...fresh, ...savedBank];
 
   return { containers, names: { ...DEFAULT_NAMES, ...(saved?.names || {}) } };
+}
+
+// Nombre de la fila: admite varias líneas (Enter) y salto automático. La fila crece
+// según el texto, y la letra se achica un poco cuando el texto es largo.
+function NameBox({ value, onChange, label }) {
+  const ref = useRef(null);
+  const fit = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  useLayoutEffect(fit, [value]);
+  useEffect(() => {
+    window.addEventListener('resize', fit);
+    document.fonts?.ready.then(fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+  const size = value.length > 40 ? 'xs' : value.length > 18 ? 'sm' : value.length > 8 ? 'md' : 'lg';
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      className={`name-${size}`}
+      value={value}
+      maxLength={80}
+      aria-label={label}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
 }
 
 function Tile({ rap, caption, selected, dragging, onClick, innerRef, style, ...rest }) {
@@ -190,11 +220,10 @@ export default function TierMaker({ title, raps, storageKey, artistNames }) {
           {DEFAULT_TIERS.map((t) => (
             <div className="tier-row" key={t.id}>
               <div className="tier-label" style={{ background: t.color }}>
-                <input
+                <NameBox
                   value={names[t.id]}
-                  maxLength={14}
-                  aria-label={`Nombre de la fila ${t.id.toUpperCase()}`}
-                  onChange={(e) => setState((s) => ({ ...s, names: { ...s.names, [t.id]: e.target.value } }))}
+                  label={`Nombre de la fila ${t.id.toUpperCase()}`}
+                  onChange={(v) => setState((s) => ({ ...s, names: { ...s.names, [t.id]: v } }))}
                 />
               </div>
               <DropZone id={t.id} ids={containers[t.id]} className="tier-drop" onClickZone={() => placeSelectedIn(t.id)}>
