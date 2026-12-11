@@ -61,10 +61,16 @@ async function resolveChannel(ch) {
   const params = ch.type === 'id' ? { id: ch.value }
     : ch.type === 'handle' ? { forHandle: ch.value }
     : { forUsername: ch.value };
-  const data = await apiGet('channels', { part: 'contentDetails', ...params });
+  // snippet trae la foto de perfil en la misma llamada (no cuesta cuota extra).
+  const data = await apiGet('channels', { part: 'contentDetails,snippet', ...params });
   const item = data.items?.[0];
   if (!item) throw new Error(`No se encontró el canal de ${ch.name} (${ch.type}=${ch.value})`);
-  return { channelId: item.id, uploadsPlaylistId: item.contentDetails.relatedPlaylists.uploads };
+  const t = item.snippet?.thumbnails || {};
+  return {
+    channelId: item.id,
+    uploadsPlaylistId: item.contentDetails.relatedPlaylists.uploads,
+    avatar: (t.medium || t.high || t.default || {}).url || null,
+  };
 }
 
 // Recorre la playlist de subidas (nuevo -> viejo) y para al salir de 2026.
@@ -135,10 +141,12 @@ const bestThumb = (t = {}) => (t.maxres || t.high || t.standard || t.medium || t
 async function main() {
   const raps = [];
   const missing = [];
+  const channels = {}; // { channelKey: { avatar } }
 
   for (const ch of cfg.creators) {
     try {
-      const { channelId, uploadsPlaylistId } = await resolveChannel(ch);
+      const { channelId, uploadsPlaylistId, avatar } = await resolveChannel(ch);
+      if (avatar) channels[ch.key] = { avatar };
       let ids = await getIdsOf2026(uploadsPlaylistId);
       if (BACKUP_SEARCH) ids = [...new Set([...ids, ...(await getRecentViaSearch(channelId))])];
       const videos = await getDetails(ids);
@@ -165,16 +173,19 @@ async function main() {
     }
   }
 
-  // Si un canal falló, conservamos sus raps del archivo anterior para no perderlos.
-  if (missing.length && fs.existsSync(OUTPUT_PATH)) {
+  // Si un canal falló, conservamos sus raps y su foto del archivo anterior para no perderlos.
+  if (fs.existsSync(OUTPUT_PATH)) {
     const prev = JSON.parse(fs.readFileSync(OUTPUT_PATH, 'utf-8'));
-    const failedKeys = new Set(cfg.creators.filter((c) => missing.includes(c.name)).map((c) => c.key));
-    raps.push(...prev.raps.filter((r) => failedKeys.has(r.channelKey)));
+    if (missing.length) {
+      const failedKeys = new Set(cfg.creators.filter((c) => missing.includes(c.name)).map((c) => c.key));
+      raps.push(...prev.raps.filter((r) => failedKeys.has(r.channelKey)));
+    }
+    for (const [k, v] of Object.entries(prev.channels || {})) if (!channels[k]) channels[k] = v;
   }
 
   raps.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
-  fs.writeFileSync(OUTPUT_PATH, JSON.stringify({ generatedAt: new Date().toISOString(), raps }));
+  fs.writeFileSync(OUTPUT_PATH, JSON.stringify({ generatedAt: new Date().toISOString(), channels, raps }));
   console.log(`\nGuardado en ${OUTPUT_PATH} — ${raps.length} raps de 2026.`);
   if (missing.length) console.log('Canales con error:', missing.join(', '));
 }
