@@ -78,6 +78,7 @@ export default function App() {
           title={category.title}
           raps={raps}
           artistNames={artistNames}
+          category={category.storage}
           storageKey={`freekrap:draft:${category.storage}`}
         />
       </div>

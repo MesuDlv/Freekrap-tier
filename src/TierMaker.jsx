@@ -5,6 +5,9 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import SavePanel from './SavePanel.jsx';
+import { useIdentity } from './identity.js';
+import { apiConfigured, getTierlist, saveTierlist } from './api.js';
 
 // Filas por defecto. Los nombres (S, A, B...) los puede cambiar la persona.
 const DEFAULT_TIERS = [
@@ -17,28 +20,60 @@ const DEFAULT_TIERS = [
 ];
 const DEFAULT_NAMES = Object.fromEntries(DEFAULT_TIERS.map((t) => [t.id, t.name]));
 
-function buildInitialState(raps, storageKey) {
+// Arma el estado a partir de lo guardado (borrador local o versión publicada).
+// Los raps que no aparezcan ahí (nuevos) van al inicio del banco.
+function layout(raps, saved) {
   const valid = new Set(raps.map((r) => r.id));
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch { /* sin borrador */ }
-
   const containers = { bank: [] };
-  DEFAULT_TIERS.forEach((t) => { containers[t.id] = []; });
   const seen = new Set();
   const take = (key) => {
     const out = [];
-    for (const id of saved?.containers?.[key] || []) {
+    for (const id of saved?.rows?.[key] || []) {
       if (valid.has(id) && !seen.has(id)) { seen.add(id); out.push(id); }
     }
     return out;
   };
   DEFAULT_TIERS.forEach((t) => { containers[t.id] = take(t.id); });
   const savedBank = take('bank');
-  // Raps que no estaban en el borrador (nuevos): van al inicio del banco.
   const fresh = raps.filter((r) => !seen.has(r.id)).map((r) => r.id);
   containers.bank = [...fresh, ...savedBank];
 
-  return { containers, names: { ...DEFAULT_NAMES, ...(saved?.names || {}) } };
+  const names = { ...DEFAULT_NAMES };
+  for (const t of DEFAULT_TIERS) {
+    const n = saved?.names?.[t.id];
+    if (typeof n === 'string') names[t.id] = n.slice(0, 80);
+  }
+  return {
+    containers,
+    names,
+    description: typeof saved?.description === 'string' ? saved.description.slice(0, 500) : '',
+  };
+}
+
+function buildInitialState(raps, storageKey) {
+  let draft = null;
+  try { draft = JSON.parse(localStorage.getItem(storageKey)); } catch { /* sin borrador */ }
+  const asSaved = draft
+    ? { rows: draft.containers, names: draft.names, description: draft.description }
+    : null;
+  return { state: layout(raps, asSaved), hadDraft: Boolean(draft) };
+}
+
+const stateFromPublished = (raps, pub) =>
+  layout(raps, { rows: pub.data?.rows, names: pub.data?.names, description: pub.description });
+
+// Lo que se publica: solo las filas clasificadas y sus nombres (el banco no).
+const toPayload = (state) => ({
+  names: state.names,
+  rows: Object.fromEntries(DEFAULT_TIERS.map((t) => [t.id, state.containers[t.id]])),
+});
+
+function sameAsPublished(state, pub) {
+  if (!pub) return false;
+  if ((state.description || '').trim() !== (pub.description || '').trim()) return false;
+  return DEFAULT_TIERS.every((t) =>
+    state.names[t.id] === (pub.data?.names?.[t.id] ?? DEFAULT_NAMES[t.id]) &&
+    state.containers[t.id].join(',') === (pub.data?.rows?.[t.id] || []).join(','));
 }
 
 // Nombre de la fila: admite varias líneas (Enter) y salto automático. La fila crece
@@ -118,8 +153,12 @@ const collision = (args) => {
   return within.length ? within : closestCenter(args);
 };
 
-export default function TierMaker({ title, raps, storageKey, artistNames }) {
-  const [state, setState] = useState(() => buildInitialState(raps, storageKey));
+export default function TierMaker({ title, raps, storageKey, category, artistNames }) {
+  const initial = useRef(null);
+  if (!initial.current) initial.current = buildInitialState(raps, storageKey);
+  const [state, setState] = useState(initial.current.state);
+  const identity = useIdentity();
+  const [published, setPublished] = useState(null);
   const [activeId, setActiveId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const { containers, names } = state;
@@ -133,6 +172,29 @@ export default function TierMaker({ title, raps, storageKey, artistNames }) {
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* sin almacenamiento */ }
   }, [state, storageKey]);
+
+  // Si ya publicaste en esta categoría, la traemos (y la cargamos si no hay borrador local).
+  useEffect(() => {
+    if (!apiConfigured || !identity) { setPublished(null); return undefined; }
+    let alive = true;
+    getTierlist(identity.name, category)
+      .then((pub) => {
+        if (!alive) return;
+        setPublished(pub);
+        if (pub && !initial.current.hadDraft) setState(stateFromPublished(raps, pub));
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identity?.name, category]);
+
+  async function publish() {
+    const payload = toPayload(state);
+    const description = state.description.trim();
+    const res = await saveTierlist(identity, category, description, payload);
+    setPublished({ description, data: payload, updated_at: res.updated_at });
+    return res;
+  }
 
   const setContainers = (fn) => setState((s) => ({ ...s, containers: fn(s.containers) }));
   const findContainer = (id, c = containers) =>
@@ -192,6 +254,7 @@ export default function TierMaker({ title, raps, storageKey, artistNames }) {
     setState({
       containers: { bank: raps.map((r) => r.id), ...Object.fromEntries(DEFAULT_TIERS.map((t) => [t.id, []])) },
       names: { ...DEFAULT_NAMES },
+      description: '',
     });
     setSelectedId(null);
   }
@@ -249,6 +312,16 @@ export default function TierMaker({ title, raps, storageKey, artistNames }) {
           {activeId ? <Tile rap={rapById[activeId]} /> : null}
         </DragOverlay>
       </DndContext>
+
+      <SavePanel
+        description={state.description}
+        onDescription={(v) => setState((s) => ({ ...s, description: v }))}
+        placedCount={placedCount}
+        published={published}
+        dirty={!sameAsPublished(state, published)}
+        onPublish={publish}
+        onLoadPublished={() => published && setState(stateFromPublished(raps, published))}
+      />
     </div>
   );
 }
