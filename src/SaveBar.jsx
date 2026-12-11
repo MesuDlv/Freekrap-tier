@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import Modal from './Modal.jsx';
+import TierPreview from './TierPreview.jsx';
 import { apiConfigured, errorText } from './api.js';
 import { openAuthModal, useIdentity } from './identity.js';
 
 // Botón "Guardar" debajo de la tier list. Pide confirmación y la explicación del porqué.
 export default function SaveBar({
-  title, description, onDescription, placedCount, published, dirty, onPublish, onLoadPublished,
+  title, names, rows, rapById, description, onDescription, placedCount, published, dirty, onPublish, onLoadPublished,
 }) {
   const identity = useIdentity();
   const [confirm, setConfirm] = useState(false);
@@ -51,7 +52,8 @@ export default function SaveBar({
       {status && <p className="ok">{status}</p>}
 
       {confirm && (
-        <Modal title="¿Seguro?" onClose={() => !busy && setConfirm(false)}>
+        <Modal title="¿Seguro?" wide onClose={() => !busy && setConfirm(false)}>
+          <TierPreview names={names} rows={rows} rapById={rapById} caption={`${title} · por ${identity?.name}`} />
           <p>
             Vas a {published ? 'actualizar' : 'guardar'} tu <b>{title}</b> como <b>{identity?.name}</b>.
             {published ? ' Se conservará la versión anterior.' : ' Podrás editarla cuando quieras.'}

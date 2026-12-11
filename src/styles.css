@@ -163,3 +163,47 @@ textarea.desc { width: 100%; resize: vertical; display: block; }
 .code { font-family: var(--font-mono); font-size: 17px; letter-spacing: .06em; word-break: break-all; margin-bottom: 8px; }
 .err { color: var(--tier-s); margin: 10px 0 0; }
 .ok { color: var(--tier-d); margin: 10px 0 0; }
+
+/* ---------- "Foto" de la tier list (vista previa) ---------- */
+.modal.wide { max-width: 760px; }
+.tp { margin: 0 0 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tp-grid { display: flex; flex-direction: column; }
+.tp-row { display: flex; min-height: 42px; border-bottom: 1px solid var(--line); }
+.tp-row:last-child { border-bottom: 0; }
+.tp-label {
+  width: 62px; flex: none; display: flex; align-items: center; justify-content: center; padding: 3px; text-align: center;
+  font-family: var(--font-title); font-size: 13px; line-height: 1.15; color: var(--bg); overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.tp-items { flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 2px; padding: 2px; }
+.tp-thumb { width: 58px; height: 33px; object-fit: cover; border-radius: 3px; background: var(--bg-panel-2); display: block; }
+.tp-cap { padding: 6px 10px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); background: var(--bg-panel); }
+@media (max-width: 600px) {
+  .tp-label { width: 48px; font-size: 11px; }
+  .tp-thumb { width: 44px; height: 25px; }
+}
+
+/* ---------- Muro de la comunidad (estilo Padlet) ---------- */
+.community { margin-top: 48px; }
+.community .section-title { margin-top: 0; }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; align-items: start; margin-top: 14px; }
+.pcard { background: var(--bg-panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.pcard.mine { border-color: var(--accent); }
+.pcard .tp { margin: 8px 0; }
+.pcard-head { display: flex; align-items: center; gap: 8px; }
+.pcard-head time { margin-left: auto; font-size: 12px; }
+.rank { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.who-name { font-family: var(--font-title); font-weight: 400; font-size: 15px; overflow-wrap: anywhere; }
+.badge { background: var(--accent); color: #120A05; border-radius: 6px; padding: 1px 7px; font-family: var(--font-mono); font-size: 11px; }
+.pdesc { margin: 8px 0 4px; font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.votes { display: flex; align-items: center; gap: 8px; }
+.vote {
+  display: inline-flex; align-items: center; gap: 4px; background: var(--bg); color: var(--muted);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-family: var(--font-mono); font-size: 13px; cursor: pointer;
+}
+.vote:hover:not(:disabled) { color: var(--ink); border-color: var(--muted); }
+.vote:disabled { opacity: .4; cursor: not-allowed; }
+.vote.up.on { color: #0A0912; background: var(--tier-d); border-color: var(--tier-d); }
+.vote.down.on { color: #0A0912; background: var(--tier-s); border-color: var(--tier-s); }
+.score { margin-left: auto; font-size: 13px; }
+@media (max-width: 600px) { .wall { grid-template-columns: 1fr; } }

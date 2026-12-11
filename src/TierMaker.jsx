@@ -6,22 +6,12 @@ import {
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import SaveBar from './SaveBar.jsx';
+import Community from './Community.jsx';
 import { openAuthModal, useIdentity } from './identity.js';
 import { apiConfigured, getTierlist, saveTierlist } from './api.js';
 
-// Filas por defecto. Los nombres (S, A, B...) los puede cambiar la persona.
-const DEFAULT_TIERS = [
-  { id: 's', name: 'S', color: 'var(--tier-s)' },
-  { id: 'a', name: 'A', color: 'var(--tier-a)' },
-  { id: 'b', name: 'B', color: 'var(--tier-b)' },
-  { id: 'c', name: 'C', color: 'var(--tier-c)' },
-  { id: 'd', name: 'D', color: 'var(--tier-d)' },
-  { id: 'f', name: 'F', color: 'var(--tier-f)' },
-];
-const DEFAULT_NAMES = Object.fromEntries(DEFAULT_TIERS.map((t) => [t.id, t.name]));
+import { DEFAULT_TIERS, DEFAULT_NAMES } from './tiers.js';
 
-// Arma el estado a partir de lo guardado (borrador local o versión publicada).
-// Los raps que no aparezcan ahí (nuevos) van al inicio del banco.
 function layout(raps, saved) {
   const valid = new Set(raps.map((r) => r.id));
   const containers = { bank: [] };
@@ -339,6 +329,9 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
 
       <SaveBar
         title={title}
+        names={state.names}
+        rows={toPayload(state).rows}
+        rapById={rapById}
         description={state.description}
         onDescription={(v) => setState((s) => ({ ...s, description: v }))}
         placedCount={placedCount}
@@ -347,6 +340,8 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         onPublish={publish}
         onLoadPublished={() => published && setState(stateFromPublished(raps, published))}
       />
+
+      <Community category={category} title={title} rapById={rapById} reloadKey={published?.updated_at} />
     </div>
   );
 }

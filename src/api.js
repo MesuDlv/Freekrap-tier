@@ -39,7 +39,33 @@ export async function getTierlist(name, category) {
   return rows[0] || null;
 }
 
+// Tier lists publicadas en una categoría, ya ordenadas por votos (las mejores primero).
+export async function listTierlists(category) {
+  const q = `category=eq.${encodeURIComponent(category)}`
+    + '&select=id,name,name_key,description,data,created_at,updated_at,ups,downs,score'
+    + '&order=score.desc,ups.desc,updated_at.desc&limit=60';
+  const res = await fetch(`${BASE}/rest/v1/tierlists_public?${q}`, { headers });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const e = new Error(body?.message || `http_${res.status}`);
+    e.code = body?.message || `http_${res.status}`;
+    throw e;
+  }
+  return body;
+}
+
+// Mis votos en una categoría: { [idTierList]: 1 | -1 }
+export const getMyVotes = (id, category) =>
+  rpc('get_my_votes', { p_name: id.name, p_token: id.token, p_category: category });
+
+// value: 1 = flecha arriba, -1 = flecha abajo, 0 = quitar mi voto
+export const voteTierlist = (id, tierlistId, value) =>
+  rpc('vote_tierlist', { p_name: id.name, p_token: id.token, p_tierlist_id: tierlistId, p_value: value });
+
 const MESSAGES = {
+  own_list: 'No puedes votar tu propia tier list.',
+  not_found: 'Esa tier list ya no existe.',
+  invalid_vote: 'Voto no válido.',
   name_taken: 'Ese nombre ya está en uso. Prueba con otro.',
   invalid_name: 'El nombre debe tener de 3 a 20 caracteres: letras, números, _ . o -',
   bad_credentials: 'Nombre o código incorrecto.',
@@ -51,6 +77,9 @@ export const errorText = (e) => {
   const code = String(e?.code || '');
   if (MESSAGES[code]) return MESSAGES[code];
   // 404 en las funciones = la base de datos todavía no tiene el esquema (schema.sql).
+  if (code.includes('does not exist')) {
+    return 'La base de datos necesita la actualización del Paso 6 (ejecutar step6.sql en Supabase).';
+  }
   if (code === 'http_404' || code.includes('Could not find the function')) {
     return 'La base de datos aún no está lista: falta ejecutar schema.sql en Supabase.';
   }
