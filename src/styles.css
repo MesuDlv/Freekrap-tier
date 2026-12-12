@@ -278,3 +278,11 @@ textarea.desc { width: 100%; resize: vertical; display: block; }
 .menu-list button:hover { background: var(--bg-panel); }
 .menu-list button.danger { color: var(--tier-s); }
 .detail-meta .menu-list { right: 0; }
+
+/* ---------- Aviso de búsqueda de raps nuevos ---------- */
+.toast {
+  position: fixed; left: 16px; bottom: 16px; z-index: 60; max-width: calc(100vw - 32px);
+  background: var(--bg-panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px;
+  font-family: var(--font-mono); font-size: 13px; color: var(--muted); box-shadow: 0 8px 24px rgba(0,0,0,.5);
+}
+.toast.found { color: var(--tier-d); border-color: var(--tier-d); }

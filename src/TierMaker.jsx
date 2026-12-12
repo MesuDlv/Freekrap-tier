@@ -184,6 +184,16 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity?.name, category]);
 
+  // Si llegan raps nuevos mientras la página está abierta (búsqueda al entrar), van al inicio del banco.
+  useEffect(() => {
+    setState((s) => {
+      const have = new Set(Object.values(s.containers).flat());
+      const missing = raps.filter((r) => !have.has(r.id)).map((r) => r.id);
+      return missing.length ? { ...s, containers: { ...s.containers, bank: [...missing, ...s.containers.bank] } } : s;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [raps.length]);
+
   // Al terminar de clasificar todo, si aún no tienes nombre, se abre la ventana para crearlo.
   const bankLen = state.containers.bank.length;
   const prevBank = useRef(bankLen);

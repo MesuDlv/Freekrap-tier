@@ -39,6 +39,20 @@ export async function getTierlist(name, category) {
   return rows[0] || null;
 }
 
+// Pide a la función "sync-raps" que busque raps nuevos en YouTube (como máximo 1 vez por minuto
+// en total) y devuelve los raps que ya tiene guardados: { raps, synced, found }.
+export async function syncRaps(timeoutMs = 12000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${BASE}/functions/v1/sync-raps`, { method: 'POST', headers, body: '{}', signal: ctrl.signal });
+    if (!res.ok) throw new Error(`http_${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Tier lists publicadas en una categoría, ya ordenadas por votos (las mejores primero).
 export async function listTierlists(category) {
   const q = `category=eq.${encodeURIComponent(category)}`
