@@ -30,6 +30,7 @@ const YEAR_END = '2027-01-01T05:00:00Z';
 
 // Videos que NO son canciones pero la API no distingue. Agrega IDs aquí.
 const MANUAL_EXCLUDE_IDS = new Set([
+  'aQyAGomjVfU', // Keyto – "Cuenta la leyenda de un rey y un mago…" (es un Short)
   // 'VIDEO_ID',
 ]);
 
@@ -93,6 +94,16 @@ async function getIdsOf2026(playlistId) {
   return ids;
 }
 
+// YouTube tiene listas automáticas por canal: UULF = solo videos largos (sin Shorts ni
+// directos) y UUSH = solo Shorts. Se arman con el ID del canal cambiando "UC" por el prefijo.
+const longFormPlaylistId = (channelId) => `UULF${channelId.slice(2)}`;
+const shortsPlaylistId = (channelId) => `UUSH${channelId.slice(2)}`;
+
+// Devuelve los IDs de 2026 de una lista, o null si la lista no existe / falla.
+async function tryIdsOf2026(playlistId) {
+  try { return await getIdsOf2026(playlistId); } catch { return null; }
+}
+
 async function getRecentViaSearch(channelId) {
   try {
     const data = await apiGet('search', {
@@ -147,8 +158,15 @@ async function main() {
     try {
       const { channelId, uploadsPlaylistId, avatar } = await resolveChannel(ch);
       if (avatar) channels[ch.key] = { avatar };
-      let ids = await getIdsOf2026(uploadsPlaylistId);
+      // 1) Fuente: la lista de videos largos (sin Shorts). Si no existe o viene vacía, se usan las subidas.
+      const longIds = await tryIdsOf2026(longFormPlaylistId(channelId));
+      let ids = longIds && longIds.length ? longIds : await getIdsOf2026(uploadsPlaylistId);
       if (BACKUP_SEARCH) ids = [...new Set([...ids, ...(await getRecentViaSearch(channelId))])];
+      // 2) Se descartan explícitamente todos los Shorts del canal.
+      const shortIds = new Set((await tryIdsOf2026(shortsPlaylistId(channelId))) || []);
+      const beforeShorts = ids.length;
+      ids = ids.filter((id) => !shortIds.has(id));
+      const shortsDropped = beforeShorts - ids.length;
       const videos = await getDetails(ids);
       let count = 0;
       for (const v of videos) {
@@ -166,7 +184,7 @@ async function main() {
         });
         count++;
       }
-      console.log(`✔ ${ch.name}: ${count} raps de 2026`);
+      console.log(`✔ ${ch.name}: ${count} raps de 2026${shortsDropped ? ` (${shortsDropped} Shorts excluidos)` : ''}`);
     } catch (e) {
       console.error(`✘ Error con ${ch.name}:`, e.message);
       missing.push(ch.name);
