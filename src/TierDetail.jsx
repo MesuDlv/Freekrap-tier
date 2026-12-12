@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Modal from './Modal.jsx';
 import TierPreview from './TierPreview.jsx';
 import Comments from './Comments.jsx';
+import CardMenu from './CardMenu.jsx';
 import { listVersions } from './api.js';
 import { DEFAULT_NAMES } from './tiers.js';
 import { diffVersions } from './versions.js';
@@ -17,7 +18,7 @@ function Arrow({ dir }) {
 }
 
 // Ventana ampliada de una tier list: versiones en pestañas, cambios, votos y comentarios.
-export default function TierDetail({ item, my, own, busy, rapById, focusComments, onVote, onEdit, onCommentsDelta, onClose }) {
+export default function TierDetail({ item, my, own, busy, rapById, focusComments, onVote, onEdit, onDelete, onCommentsDelta, onClose }) {
   const [versions, setVersions] = useState(null); // null = cargando
   const [sel, setSel] = useState(0); // 0 = la más reciente
   const commentsRef = useRef(null);
@@ -63,7 +64,7 @@ export default function TierDetail({ item, my, own, busy, rapById, focusComments
     <Modal title={`Tier list de ${item.name}`} xl onClose={onClose}>
       <div className="detail-meta">
         <span className="muted">Actualizada el {shortDate(item.updated_at)}</span>
-        {own && <button className="btn-ghost" onClick={onEdit}>Editar mi tier list</button>}
+        {own && <CardMenu onEdit={onEdit} onDelete={onDelete} />}
       </div>
 
       {list.length > 1 && (

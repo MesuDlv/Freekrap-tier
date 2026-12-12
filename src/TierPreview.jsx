@@ -1,4 +1,4 @@
-import { DEFAULT_TIERS, DEFAULT_NAMES } from './tiers.js';
+import { DEFAULT_TIERS, DEFAULT_NAMES, rowCountOf } from './tiers.js';
 
 // "Foto" de una tier list: filas con su nombre y las miniaturas de los raps elegidos.
 // `rows` = { s: [ids], a: [ids], ... }; los ids que ya no existan se omiten.
@@ -6,7 +6,7 @@ export default function TierPreview({ names, rows, rapById, caption, big = false
   return (
     <figure className={`tp${big ? ' big' : ''}`}>
       <div className="tp-grid">
-        {DEFAULT_TIERS.map((t) => {
+        {DEFAULT_TIERS.slice(0, rowCountOf(rows)).map((t) => {
           const items = (rows?.[t.id] || []).map((id) => rapById[id]).filter(Boolean);
           const label = names?.[t.id] ?? DEFAULT_NAMES[t.id];
           return (

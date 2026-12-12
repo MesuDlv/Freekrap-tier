@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import TierPreview from './TierPreview.jsx';
 import TierDetail from './TierDetail.jsx';
-import { apiConfigured, errorText, getMyVotes, listTierlists, voteTierlist } from './api.js';
+import CardMenu from './CardMenu.jsx';
+import { apiConfigured, deleteTierlist, errorText, getMyVotes, listTierlists, voteTierlist } from './api.js';
 import { openAuthModal, useIdentity } from './identity.js';
 
 function Arrow({ dir }) {
@@ -14,7 +15,7 @@ function Arrow({ dir }) {
 
 // Muro de la comunidad: las tier lists que otros publicaron en esta categoría,
 // con las más votadas primero. Cada una se puede votar con flecha arriba o abajo.
-export default function Community({ category, title, rapById, reloadKey, onEdit }) {
+export default function Community({ category, title, rapById, reloadKey, onEdit, onDeleted }) {
   const identity = useIdentity();
   const [items, setItems] = useState(null); // null = cargando
   const [mine, setMine] = useState({}); // { idTierList: 1 | -1 }
@@ -54,6 +55,19 @@ export default function Community({ category, title, rapById, reloadKey, onEdit 
     }
   }
 
+  async function removeList(it) {
+    const who = title.replace(/^Tier de /, '');
+    if (!window.confirm(`¿Borrar tu tier list de ${who}? También se borrarán sus votos, comentarios y versiones. No se puede deshacer.`)) return;
+    try {
+      await deleteTierlist(identity, it.id);
+      setItems((list) => list.filter((x) => x.id !== it.id));
+      setOpen(null);
+      onDeleted?.(it);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
   const bumpComments = (id, delta) =>
     setItems((list) => list.map((x) => (x.id === id ? { ...x, comments: Math.max(0, (x.comments || 0) + delta) } : x)));
 
@@ -83,14 +97,11 @@ export default function Community({ category, title, rapById, reloadKey, onEdit 
                 <span className="rank">#{i + 1}</span>
                 <b className="who-name">{it.name}</b>
                 {own && <span className="badge">Tú</span>}
-                {own && <button className="link" onClick={() => onEdit?.(it)}>Editar</button>}
                 <time className="muted" dateTime={it.updated_at}>{new Date(it.updated_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}</time>
+                {own && <CardMenu onEdit={() => onEdit?.(it)} onDelete={() => removeList(it)} />}
               </header>
               {it.description && <p className="pdesc">{it.description}</p>}
-              <div className="tp-click" role="button" tabIndex={0} title="Ampliar" onClick={() => setOpen({ id: it.id, focusComments: false })}
-                onKeyDown={(e) => e.key === 'Enter' && setOpen({ id: it.id, focusComments: false })}>
-                <TierPreview names={it.data?.names} rows={it.data?.rows} rapById={rapById} />
-              </div>
+              <TierPreview names={it.data?.names} rows={it.data?.rows} rapById={rapById} />
               <footer className="votes">
                 <button className={`vote up${my === 1 ? ' on' : ''}`} disabled={own || busyId === it.id} onClick={() => vote(it, 1)}
                   title={own ? 'No puedes votar tu propia tier list' : 'Me gusta'} aria-label={`Flecha arriba, ${it.ups} votos`}>
@@ -108,6 +119,11 @@ export default function Community({ category, title, rapById, reloadKey, onEdit 
                   <span>{it.comments || 0}</span>
                 </button>
                 <span className="score muted" title="Flechas arriba menos flechas abajo">{it.score > 0 ? `+${it.score}` : it.score}</span>
+                <button className="icon-btn" onClick={() => setOpen({ id: it.id, focusComments: false })} title="Ampliar" aria-label="Ampliar esta tier list">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" />
+                  </svg>
+                </button>
               </footer>
             </article>
           );
@@ -128,6 +144,7 @@ export default function Community({ category, title, rapById, reloadKey, onEdit 
             focusComments={open.focusComments}
             onVote={(dir) => vote(it, dir)}
             onEdit={() => { setOpen(null); onEdit?.(it); }}
+            onDelete={() => removeList(it)}
             onCommentsDelta={(d) => bumpComments(it.id, d)}
             onClose={() => setOpen(null)}
           />

@@ -210,7 +210,6 @@ textarea.desc { width: 100%; resize: vertical; display: block; }
 
 /* ---------- Ventana ampliada: versiones, cambios, comentarios ---------- */
 .modal.xl { max-width: 940px; }
-.tp-click { cursor: zoom-in; }
 .vote.msg { margin-left: 2px; }
 .pcard-head .link { margin-left: 2px; }
 .notice { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 10px; background: rgba(255,122,69,.08); line-height: 1.45; font-size: 14px; }
@@ -257,3 +256,25 @@ textarea.desc { width: 100%; resize: vertical; display: block; }
   .tp.big .tp-thumb { width: 52px; height: 29px; }
   .comment.reply, .reply-box { margin-left: 12px; }
 }
+
+/* ---------- Filas dinámicas, menú de tres puntos, botón ampliar ---------- */
+.tier-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.tier-tools .btn-ghost:disabled { opacity: .4; cursor: not-allowed; }
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;
+  background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+}
+.icon-btn:hover { color: var(--ink); background: var(--bg-panel-2); border-color: var(--line); }
+.votes .icon-btn { border-color: var(--line); background: var(--bg); }
+.menu { position: relative; }
+.menu-list {
+  position: absolute; right: 0; top: 36px; z-index: 20; min-width: 190px; padding: 4px;
+  background: var(--bg-panel-2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+}
+.menu-list button {
+  display: flex; align-items: center; gap: 8px; width: 100%; background: transparent; color: var(--ink); border: 0;
+  border-radius: 7px; padding: 9px 10px; font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.menu-list button:hover { background: var(--bg-panel); }
+.menu-list button.danger { color: var(--tier-s); }
+.detail-meta .menu-list { right: 0; }

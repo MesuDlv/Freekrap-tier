@@ -73,6 +73,9 @@ export const listVersions = (tierlistId) =>
 export const listComments = (tierlistId) =>
   getRows(`tierlist_comments_public?tierlist_id=eq.${encodeURIComponent(tierlistId)}&select=id,parent_id,name,name_key,body,created_at&order=created_at.asc&limit=500`);
 
+export const deleteTierlist = (id, tierlistId) =>
+  rpc('delete_tierlist', { p_name: id.name, p_token: id.token, p_tierlist_id: tierlistId });
+
 export const addComment = (id, tierlistId, body, parentId = null) =>
   rpc('add_comment', { p_name: id.name, p_token: id.token, p_tierlist_id: tierlistId, p_body: body, p_parent_id: parentId });
 

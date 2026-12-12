@@ -10,10 +10,11 @@ import Community from './Community.jsx';
 import { openAuthModal, useIdentity } from './identity.js';
 import { apiConfigured, getTierlist, saveTierlist } from './api.js';
 
-import { DEFAULT_TIERS, DEFAULT_NAMES } from './tiers.js';
+import { DEFAULT_TIERS, DEFAULT_NAMES, DEFAULT_ROWS, MAX_ROWS, ROW_IDS, rowCountOf } from './tiers.js';
 
 function layout(raps, saved) {
   const valid = new Set(raps.map((r) => r.id));
+  const rowCount = Math.min(MAX_ROWS, Math.max(1, saved?.rowCount ?? rowCountOf(saved?.rows)));
   const containers = { bank: [] };
   const seen = new Set();
   const take = (key) => {
@@ -23,19 +24,21 @@ function layout(raps, saved) {
     }
     return out;
   };
-  DEFAULT_TIERS.forEach((t) => { containers[t.id] = take(t.id); });
+  ROW_IDS.forEach((id, i) => { containers[id] = i < rowCount ? take(id) : []; });
   const savedBank = take('bank');
+  // Lo que no esté en ninguna fila activa (raps nuevos, o de filas ya quitadas) vuelve al banco.
   const fresh = raps.filter((r) => !seen.has(r.id)).map((r) => r.id);
   containers.bank = [...fresh, ...savedBank];
 
   const names = { ...DEFAULT_NAMES };
-  for (const t of DEFAULT_TIERS) {
-    const n = saved?.names?.[t.id];
-    if (typeof n === 'string') names[t.id] = n.slice(0, 80);
+  for (const id of ROW_IDS) {
+    const n = saved?.names?.[id];
+    if (typeof n === 'string') names[id] = n.slice(0, 80);
   }
   return {
     containers,
     names,
+    rowCount,
     description: typeof saved?.description === 'string' ? saved.description.slice(0, 500) : '',
   };
 }
@@ -44,7 +47,7 @@ function buildInitialState(raps, storageKey) {
   let draft = null;
   try { draft = JSON.parse(localStorage.getItem(storageKey)); } catch { /* sin borrador */ }
   const asSaved = draft
-    ? { rows: draft.containers, names: draft.names, description: draft.description }
+    ? { rows: draft.containers, names: draft.names, description: draft.description, rowCount: draft.rowCount }
     : null;
   return { state: layout(raps, asSaved), hadDraft: Boolean(draft) };
 }
@@ -52,18 +55,20 @@ function buildInitialState(raps, storageKey) {
 const stateFromPublished = (raps, pub) =>
   layout(raps, { rows: pub.data?.rows, names: pub.data?.names, description: pub.description });
 
-// Lo que se publica: solo las filas clasificadas y sus nombres (el banco no).
+// Lo que se publica: solo las filas activas con sus nombres (el banco no).
+const activeIds = (state) => ROW_IDS.slice(0, state.rowCount);
 const toPayload = (state) => ({
-  names: state.names,
-  rows: Object.fromEntries(DEFAULT_TIERS.map((t) => [t.id, state.containers[t.id]])),
+  names: Object.fromEntries(activeIds(state).map((id) => [id, state.names[id]])),
+  rows: Object.fromEntries(activeIds(state).map((id) => [id, state.containers[id]])),
 });
 
 function sameAsPublished(state, pub) {
   if (!pub) return false;
   if ((state.description || '').trim() !== (pub.description || '').trim()) return false;
-  return DEFAULT_TIERS.every((t) =>
-    state.names[t.id] === (pub.data?.names?.[t.id] ?? DEFAULT_NAMES[t.id]) &&
-    state.containers[t.id].join(',') === (pub.data?.rows?.[t.id] || []).join(','));
+  if (state.rowCount !== rowCountOf(pub.data?.rows)) return false;
+  return activeIds(state).every((id) =>
+    state.names[id] === (pub.data?.names?.[id] ?? DEFAULT_NAMES[id]) &&
+    state.containers[id].join(',') === (pub.data?.rows?.[id] || []).join(','));
 }
 
 // Nombre de la fila: admite varias líneas (Enter) y salto automático. La fila crece
@@ -152,6 +157,7 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
   const [activeId, setActiveId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const { containers, names } = state;
+  const tiers = DEFAULT_TIERS.slice(0, state.rowCount);
 
   const rapById = Object.fromEntries(raps.map((r) => [r.id, r]));
   const sensors = useSensors(
@@ -265,12 +271,26 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
 
   function reset() {
     if (!window.confirm('¿Reiniciar esta tier list? Se pierde lo que llevas.')) return;
-    setState({
-      containers: { bank: raps.map((r) => r.id), ...Object.fromEntries(DEFAULT_TIERS.map((t) => [t.id, []])) },
-      names: { ...DEFAULT_NAMES },
-      description: '',
-    });
+    setState(layout(raps, null));
     setSelectedId(null);
+  }
+
+  function addRow() {
+    setState((s) => (s.rowCount >= MAX_ROWS ? s : { ...s, rowCount: s.rowCount + 1 }));
+  }
+
+  // Quita la última fila; sus raps vuelven al banco.
+  function removeRow() {
+    if (state.rowCount <= 1) return;
+    const lastId = ROW_IDS[state.rowCount - 1];
+    const inRow = state.containers[lastId].length;
+    if (inRow && !window.confirm(`La fila «${state.names[lastId]}» tiene ${inRow} rap(s). Volverán a «Raps sin clasificar». ¿Quitarla?`)) return;
+    setSelectedId(null);
+    setState((s) => ({
+      ...s,
+      rowCount: s.rowCount - 1,
+      containers: { ...s.containers, [lastId]: [], bank: [...s.containers[lastId], ...s.containers.bank] },
+    }));
   }
 
   const placedCount = raps.length - containers.bank.length;
@@ -304,7 +324,7 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         onDragCancel={() => setActiveId(null)}
       >
         <div className="tiers">
-          {DEFAULT_TIERS.map((t) => (
+          {tiers.map((t) => (
             <div className="tier-row" key={t.id}>
               <div className="tier-label" style={{ background: t.color }}>
                 <NameBox
@@ -320,6 +340,12 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
               </DropZone>
             </div>
           ))}
+        </div>
+
+        <div className="tier-tools">
+          <button className="btn-ghost" onClick={addRow} disabled={state.rowCount >= MAX_ROWS}>+ Agregar fila</button>
+          <button className="btn-ghost" onClick={removeRow} disabled={state.rowCount <= 1}>− Quitar última fila</button>
+          <span className="muted">{state.rowCount} {state.rowCount === 1 ? 'fila' : 'filas'}</span>
         </div>
 
         <div className="bank-head">
@@ -357,6 +383,7 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         rapById={rapById}
         reloadKey={published?.updated_at}
         onEdit={(it) => { setState(stateFromPublished(raps, it)); setSelectedId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+        onDeleted={() => { setPublished(null); setState(layout(raps, null)); setSelectedId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
       />
     </div>
   );
