@@ -274,6 +274,10 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
   }
 
   const placedCount = raps.length - containers.bank.length;
+  // Raps que salieron después de la última vez que guardaste.
+  const newSince = published
+    ? raps.filter((r) => new Date(r.publishedAt) > new Date(published.updated_at)).length
+    : 0;
 
   return (
     <div className="tm">
@@ -283,6 +287,12 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         <p className="muted">
           {placedCount} / {raps.length} raps clasificados · arrastra, o toca un rap y luego una fila
         </p>
+        {newSince > 0 && (
+          <p className="notice">
+            Salieron {newSince} {newSince === 1 ? 'rap nuevo' : 'raps nuevos'} desde la última vez que guardaste tu tier list.
+            Los encuentras al inicio de «Raps sin clasificar». Cuando los ubiques, pulsa «Actualizar tier list»: se guarda una versión nueva y se conserva la anterior.
+          </p>
+        )}
       </div>
 
       <DndContext
@@ -341,7 +351,13 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         onLoadPublished={() => published && setState(stateFromPublished(raps, published))}
       />
 
-      <Community category={category} title={title} rapById={rapById} reloadKey={published?.updated_at} />
+      <Community
+        category={category}
+        title={title}
+        rapById={rapById}
+        reloadKey={published?.updated_at}
+        onEdit={(it) => { setState(stateFromPublished(raps, it)); setSelectedId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+      />
     </div>
   );
 }

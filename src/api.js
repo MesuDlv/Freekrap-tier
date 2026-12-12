@@ -42,7 +42,7 @@ export async function getTierlist(name, category) {
 // Tier lists publicadas en una categoría, ya ordenadas por votos (las mejores primero).
 export async function listTierlists(category) {
   const q = `category=eq.${encodeURIComponent(category)}`
-    + '&select=id,name,name_key,description,data,created_at,updated_at,ups,downs,score'
+    + '&select=id,name,name_key,description,data,created_at,updated_at,ups,downs,score,comments'
     + '&order=score.desc,ups.desc,updated_at.desc&limit=60';
   const res = await fetch(`${BASE}/rest/v1/tierlists_public?${q}`, { headers });
   const body = await res.json().catch(() => null);
@@ -54,6 +54,31 @@ export async function listTierlists(category) {
   return body;
 }
 
+async function getRows(path) {
+  const res = await fetch(`${BASE}/rest/v1/${path}`, { headers });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const e = new Error(body?.message || `http_${res.status}`);
+    e.code = body?.message || `http_${res.status}`;
+    throw e;
+  }
+  return body;
+}
+
+// Versiones guardadas de una tier list (la más nueva primero).
+export const listVersions = (tierlistId) =>
+  getRows(`tierlist_versions_public?tierlist_id=eq.${encodeURIComponent(tierlistId)}&select=version,description,data,created_at&order=version.desc`);
+
+// Comentarios de una tier list (los más antiguos primero). parent_id = comentario al que responde.
+export const listComments = (tierlistId) =>
+  getRows(`tierlist_comments_public?tierlist_id=eq.${encodeURIComponent(tierlistId)}&select=id,parent_id,name,name_key,body,created_at&order=created_at.asc&limit=500`);
+
+export const addComment = (id, tierlistId, body, parentId = null) =>
+  rpc('add_comment', { p_name: id.name, p_token: id.token, p_tierlist_id: tierlistId, p_body: body, p_parent_id: parentId });
+
+export const deleteComment = (id, commentId) =>
+  rpc('delete_comment', { p_name: id.name, p_token: id.token, p_comment_id: commentId });
+
 // Mis votos en una categoría: { [idTierList]: 1 | -1 }
 export const getMyVotes = (id, category) =>
   rpc('get_my_votes', { p_name: id.name, p_token: id.token, p_category: category });
@@ -63,6 +88,9 @@ export const voteTierlist = (id, tierlistId, value) =>
   rpc('vote_tierlist', { p_name: id.name, p_token: id.token, p_tierlist_id: tierlistId, p_value: value });
 
 const MESSAGES = {
+  invalid_comment: 'El comentario debe tener entre 1 y 500 caracteres.',
+  rate_limited: 'Vas muy rápido. Espera un momento antes de comentar de nuevo.',
+  forbidden: 'No puedes borrar ese comentario.',
   own_list: 'No puedes votar tu propia tier list.',
   not_found: 'Esa tier list ya no existe.',
   invalid_vote: 'Voto no válido.',
@@ -78,7 +106,7 @@ export const errorText = (e) => {
   if (MESSAGES[code]) return MESSAGES[code];
   // 404 en las funciones = la base de datos todavía no tiene el esquema (schema.sql).
   if (code.includes('does not exist')) {
-    return 'La base de datos necesita la actualización del Paso 6 (ejecutar step6.sql en Supabase).';
+    return 'La base de datos necesita una actualización (ejecutar step6.sql y step7.sql en Supabase).';
   }
   if (code === 'http_404' || code.includes('Could not find the function')) {
     return 'La base de datos aún no está lista: falta ejecutar schema.sql en Supabase.';
