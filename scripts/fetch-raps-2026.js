@@ -46,7 +46,7 @@ const EXCLUDE_TITLE_PATTERNS = [
 ];
 
 const MIN_DURATION_SECONDS = 60;
-const LIVE_MIN_DURATION_TO_EXCLUDE = 600;
+const LIVE_MIN_DURATION_TO_EXCLUDE = 660; // 11 min: un directo/estreno más largo que esto se descarta
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
