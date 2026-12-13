@@ -3,6 +3,7 @@ import cfg from './creators.json';
 import TierMaker from './TierMaker.jsx';
 import { AccountButton, AuthModal } from './AuthModal.jsx';
 import { apiConfigured, syncRaps } from './api.js';
+import { EXCLUDED_IDS } from './excluded.js';
 
 // Foto de perfil del canal; si no hay (o no carga), muestra la inicial.
 function Avatar({ src, name }) {
@@ -55,7 +56,7 @@ export default function App() {
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}data/raps-2026.json`)
       .then((r) => r.json())
-      .then(setData)
+      .then((d) => setData({ ...d, raps: d.raps.filter((r) => !EXCLUDED_IDS.has(r.id)) }))
       .catch((e) => setError(String(e)));
   }, []);
 
@@ -74,7 +75,7 @@ export default function App() {
     try {
       const res = await syncRaps();
       const known = new Set(rapsRef.current.map((r) => r.id));
-      const extra = (res.raps || []).filter((r) => !known.has(r.id));
+      const extra = (res.raps || []).filter((r) => !known.has(r.id) && !EXCLUDED_IDS.has(r.id));
       if (extra.length) {
         setData((d) => ({
           ...d,
