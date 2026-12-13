@@ -3,6 +3,9 @@ import Modal from './Modal.jsx';
 import TierPreview from './TierPreview.jsx';
 import { apiConfigured, errorText } from './api.js';
 import { openAuthModal, useIdentity } from './identity.js';
+import { buildTierImage } from './tierImage.js';
+
+const slug = (s) => String(s).replace(/ø/gi, 'o').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // Botón "Guardar" debajo de la tier list. Pide confirmación y la explicación del porqué.
 export default function SaveBar({
@@ -13,6 +16,9 @@ export default function SaveBar({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [done, setDone] = useState(false); // ventana de "quedó guardada"
+  const [imgBusy, setImgBusy] = useState(false);
+  const [imgMsg, setImgMsg] = useState('');
 
   function start() {
     setError(''); setStatus('');
@@ -28,11 +34,38 @@ export default function SaveBar({
       const res = await onPublish();
       setStatus(res?.changed === false ? 'Tu tier list ya estaba guardada tal cual.' : '¡Tu tier list quedó guardada!');
       setConfirm(false);
+      setImgMsg('');
+      setDone(true);
     } catch (e) {
       setError(errorText(e));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function download() {
+    setImgBusy(true); setImgMsg('');
+    try {
+      const { blob, missing } = await buildTierImage({ names, rows, rapById });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `freekrap-${slug(title)}-${slug(identity?.name || 'tier')}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setImgMsg(missing
+        ? `Imagen descargada. ${missing} miniatura(s) no se pudieron incluir y aparecen con su título.`
+        : '¡Imagen descargada!');
+    } catch {
+      setImgMsg('No se pudo generar la imagen en este navegador. Prueba con una captura de pantalla.');
+    } finally {
+      setImgBusy(false);
+    }
+  }
+
+  function goCommunity() {
+    setDone(false);
+    setTimeout(() => document.getElementById('comunidad')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   }
 
   return (
@@ -68,6 +101,18 @@ export default function SaveBar({
             <button className="btn" disabled={busy} onClick={save}>{busy ? 'Guardando…' : 'Sí, guardar'}</button>
             <button className="btn-ghost" disabled={busy} onClick={() => setConfirm(false)}>Cancelar</button>
           </div>
+        </Modal>
+      )}
+
+      {done && (
+        <Modal title="¡Tu tier list quedó guardada!" wide onClose={() => setDone(false)}>
+          <TierPreview names={names} rows={rows} rapById={rapById} caption={`${title} · por ${identity?.name}`} />
+          <p>¿Qué quieres hacer ahora?</p>
+          <div className="row">
+            <button className="btn" disabled={imgBusy} onClick={download}>{imgBusy ? 'Creando imagen…' : 'Descargar imagen'}</button>
+            <button className="btn-ghost" disabled={imgBusy} onClick={goCommunity}>Bajar a la comunidad ↓</button>
+          </div>
+          {imgMsg && <p className="muted">{imgMsg}</p>}
         </Modal>
       )}
     </section>
