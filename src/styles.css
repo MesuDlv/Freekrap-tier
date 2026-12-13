@@ -286,3 +286,7 @@ textarea.desc { width: 100%; resize: vertical; display: block; }
   font-family: var(--font-mono); font-size: 13px; color: var(--muted); box-shadow: 0 8px 24px rgba(0,0,0,.5);
 }
 .toast.found { color: var(--tier-d); border-color: var(--tier-d); }
+
+/* ---------- Crédito bajo el título ---------- */
+.credit { margin: 2px 0 6px; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.credit b { font-weight: 400; color: var(--accent); }

@@ -156,6 +156,7 @@ export default function App() {
     <div className="wrap">
       <AccountButton /><AuthModal /><SyncToast sync={sync} />
       <h1>Freekrap Tier</h1>
+      <p className="credit">hecho por <b>mesu_dlv</b></p>
       <p className="muted">
         {data.raps.length} raps de 2026 · actualizado {new Date(data.generatedAt).toLocaleString('es-CO')}
       </p>

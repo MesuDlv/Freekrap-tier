@@ -314,6 +314,7 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
       <div className="tm-head">
         <a className="back" href="#/">← Volver</a>
         <h1>{title}</h1>
+        <p className="credit">hecho por <b>mesu_dlv</b></p>
         <p className="muted">
           {placedCount} / {raps.length} raps clasificados · arrastra, o toca un rap y luego una fila
         </p>
