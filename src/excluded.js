@@ -1,9 +1,26 @@
 // Videos que NO son canciones y no deben aparecer nunca en la página.
-// Para sacar uno, agrega su ID: es lo que va después de "v=" en la URL de YouTube
-// (youtube.com/watch?v=ESTE_ES_EL_ID). Se aplica a todo: archivo diario y búsqueda al entrar.
+// Se aplica a todo: al archivo diario y a la búsqueda al entrar.
+//
+// Hay dos formas de sacar un video:
+//  1) Por ID (lo más preciso): lo que va después de "v=" en la URL de YouTube
+//     (youtube.com/watch?v=ESTE_ES_EL_ID).
+//  2) Por título (útil si no tienes el enlace): se saca todo video del artista cuyo título
+//     contenga ese texto, sin importar mayúsculas. `channel` es la clave del artista
+//     (por ejemplo 'darckstar', 'kapo', 'zero'); si lo quitas, aplica a cualquier artista.
+
 export const EXCLUDED_IDS = new Set([
   'LvJGZI5ahWc', // Kapo – "¿ESTE ES EL FIN?"
   'ZD6FZXJ-iGw', // DarckStar – "BLUE LOCK: CROSSOVER (Epílogo)"
   'ot4ttioh2AM', // DarckStar – "Blue Lock: Crossover (Prólogo)"
   'aQyAGomjVfU', // Keyto – "Cuenta la leyenda de un rey y un mago…" (es un Short)
 ]);
+
+export const EXCLUDED_TITLES = [
+  { channel: 'darckstar', contains: 'ebenezer' }, // DarckStar – "EBENEZER - DarckStar (Animated Video)"
+];
+
+export function isExcluded(rap) {
+  if (EXCLUDED_IDS.has(rap.id)) return true;
+  const title = String(rap.title || '').toLowerCase();
+  return EXCLUDED_TITLES.some((x) => (!x.channel || x.channel === rap.channelKey) && title.includes(x.contains.toLowerCase()));
+}
