@@ -16,11 +16,17 @@ export const EXCLUDED_IDS = new Set([
 ]);
 
 export const EXCLUDED_TITLES = [
+  // Solo el video del concierto: el título debe ser EXACTAMENTE este (otros raps que lo mencionen sí entran).
+  { channel: 'srmecosst', exact: 'FREEK CHILE | SrMecossT' },
   { channel: 'darckstar', contains: 'ebenezer' }, // DarckStar – "EBENEZER - DarckStar (Animated Video)"
 ];
 
+// Para comparar títulos sin que importen mayúsculas ni espacios de más.
+const tidy = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+
 export function isExcluded(rap) {
   if (EXCLUDED_IDS.has(rap.id)) return true;
-  const title = String(rap.title || '').toLowerCase();
-  return EXCLUDED_TITLES.some((x) => (!x.channel || x.channel === rap.channelKey) && title.includes(x.contains.toLowerCase()));
+  const title = tidy(rap.title);
+  return EXCLUDED_TITLES.some((x) => (!x.channel || x.channel === rap.channelKey)
+    && (x.exact ? title === tidy(x.exact) : title.includes(tidy(x.contains))));
 }

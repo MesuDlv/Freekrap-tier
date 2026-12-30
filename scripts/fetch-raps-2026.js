@@ -63,7 +63,11 @@ async function resolveChannel(ch) {
     : ch.type === 'handle' ? { forHandle: ch.value }
     : { forUsername: ch.value };
   // snippet trae la foto de perfil en la misma llamada (no cuesta cuota extra).
-  const data = await apiGet('channels', { part: 'contentDetails,snippet', ...params });
+  let data = await apiGet('channels', { part: 'contentDetails,snippet', ...params });
+  // Algunos enlaces traen un punto al final del @usuario: si no se encuentra, se prueba sin él.
+  if (!data.items?.[0] && ch.type === 'handle' && ch.value.endsWith('.')) {
+    data = await apiGet('channels', { part: 'contentDetails,snippet', forHandle: ch.value.replace(/\.+$/, '') });
+  }
   const item = data.items?.[0];
   if (!item) throw new Error(`No se encontró el canal de ${ch.name} (${ch.type}=${ch.value})`);
   const t = item.snippet?.thumbnails || {};
