@@ -82,7 +82,7 @@ export default function TierDetail({ item, my, own, busy, rapById, focusComments
       {changes && (
         <div className="changes">
           <b>Cambios respecto a v{prev.version}</b>
-          {total === 0 && <p className="muted">Solo cambió la descripción o los nombres de las filas.</p>}
+          {total === 0 && <p className="muted">Solo cambió la descripción, el orden o los nombres de las filas.</p>}
           {changes.added.length > 0 && (
             <div><span className="tag new">+ {changes.added.length} nuevo(s)</span>
               {lines(changes.added, (x) => <li key={x.id}>{title(x.id)} <span className="muted">→ {nameOf(x.to)}</span></li>)}</div>
@@ -98,7 +98,7 @@ export default function TierDetail({ item, my, own, busy, rapById, focusComments
         </div>
       )}
 
-      <TierPreview big names={names} rows={cur.data?.rows} rapById={rapById} marks={marks} />
+      <TierPreview big names={names} rows={cur.data?.rows} order={cur.data?.order} rapById={rapById} marks={marks} />
       {marks && <p className="muted legend"><i className="dot new" /> nuevo <i className="dot moved" /> movido de fila</p>}
 
       {cur.description && <p className="pdesc big-desc">{cur.description}</p>}

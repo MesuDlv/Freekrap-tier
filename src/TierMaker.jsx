@@ -10,11 +10,11 @@ import Community from './Community.jsx';
 import { openAuthModal, useIdentity } from './identity.js';
 import { apiConfigured, getTierlist, saveTierlist } from './api.js';
 
-import { DEFAULT_TIERS, DEFAULT_NAMES, DEFAULT_ROWS, MAX_ROWS, ROW_IDS, rowCountOf } from './tiers.js';
+import { DEFAULT_NAMES, DEFAULT_ORDER, MAX_ROWS, ROW_IDS, colorOf, orderOf } from './tiers.js';
 
 function layout(raps, saved) {
   const valid = new Set(raps.map((r) => r.id));
-  const rowCount = Math.min(MAX_ROWS, Math.max(1, saved?.rowCount ?? rowCountOf(saved?.rows)));
+  const order = saved ? orderOf(saved.rows, saved.order) : DEFAULT_ORDER;
   const containers = { bank: [] };
   const seen = new Set();
   const take = (key) => {
@@ -24,7 +24,7 @@ function layout(raps, saved) {
     }
     return out;
   };
-  ROW_IDS.forEach((id, i) => { containers[id] = i < rowCount ? take(id) : []; });
+  ROW_IDS.forEach((id) => { containers[id] = order.includes(id) ? take(id) : []; });
   const savedBank = take('bank');
   // Lo que no esté en ninguna fila activa (raps nuevos, o de filas ya quitadas) vuelve al banco.
   const fresh = raps.filter((r) => !seen.has(r.id)).map((r) => r.id);
@@ -38,7 +38,7 @@ function layout(raps, saved) {
   return {
     containers,
     names,
-    rowCount,
+    order,
     description: typeof saved?.description === 'string' ? saved.description.slice(0, 500) : '',
   };
 }
@@ -46,27 +46,29 @@ function layout(raps, saved) {
 function buildInitialState(raps, storageKey) {
   let draft = null;
   try { draft = JSON.parse(localStorage.getItem(storageKey)); } catch { /* sin borrador */ }
+  // Borradores viejos guardaban "rowCount" (las primeras N filas) en vez del orden.
+  const order = draft?.order ?? (draft?.rowCount ? ROW_IDS.slice(0, draft.rowCount) : undefined);
   const asSaved = draft
-    ? { rows: draft.containers, names: draft.names, description: draft.description, rowCount: draft.rowCount }
+    ? { rows: draft.containers, names: draft.names, description: draft.description, order }
     : null;
   return { state: layout(raps, asSaved), hadDraft: Boolean(draft) };
 }
 
 const stateFromPublished = (raps, pub) =>
-  layout(raps, { rows: pub.data?.rows, names: pub.data?.names, description: pub.description });
+  layout(raps, { rows: pub.data?.rows, names: pub.data?.names, description: pub.description, order: pub.data?.order });
 
-// Lo que se publica: solo las filas activas con sus nombres (el banco no).
-const activeIds = (state) => ROW_IDS.slice(0, state.rowCount);
+// Lo que se publica: solo las filas activas, con su nombre y su orden (el banco no).
 const toPayload = (state) => ({
-  names: Object.fromEntries(activeIds(state).map((id) => [id, state.names[id]])),
-  rows: Object.fromEntries(activeIds(state).map((id) => [id, state.containers[id]])),
+  names: Object.fromEntries(state.order.map((id) => [id, state.names[id]])),
+  rows: Object.fromEntries(state.order.map((id) => [id, state.containers[id]])),
+  order: state.order,
 });
 
 function sameAsPublished(state, pub) {
   if (!pub) return false;
   if ((state.description || '').trim() !== (pub.description || '').trim()) return false;
-  if (state.rowCount !== rowCountOf(pub.data?.rows)) return false;
-  return activeIds(state).every((id) =>
+  if (state.order.join() !== orderOf(pub.data?.rows, pub.data?.order).join()) return false;
+  return state.order.every((id) =>
     state.names[id] === (pub.data?.names?.[id] ?? DEFAULT_NAMES[id]) &&
     state.containers[id].join(',') === (pub.data?.rows?.[id] || []).join(','));
 }
@@ -157,7 +159,7 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
   const [activeId, setActiveId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const { containers, names } = state;
-  const tiers = DEFAULT_TIERS.slice(0, state.rowCount);
+  const tiers = state.order.map((id) => ({ id, color: colorOf(id) }));
 
   const rapById = Object.fromEntries(raps.map((r) => [r.id, r]));
   const sensors = useSensors(
@@ -286,22 +288,38 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
   }
 
   function addRow() {
-    setState((s) => (s.rowCount >= MAX_ROWS ? s : { ...s, rowCount: s.rowCount + 1 }));
+    setState((s) => {
+      const id = ROW_IDS.find((x) => !s.order.includes(x));
+      if (!id) return s;
+      return { ...s, order: [...s.order, id], names: { ...s.names, [id]: DEFAULT_NAMES[id] } };
+    });
   }
 
-  // Quita la última fila; sus raps vuelven al banco.
-  function removeRow() {
-    if (state.rowCount <= 1) return;
-    const lastId = ROW_IDS[state.rowCount - 1];
-    const inRow = state.containers[lastId].length;
-    if (inRow && !window.confirm(`La fila «${state.names[lastId]}» tiene ${inRow} rap(s). Volverán a «Raps sin clasificar». ¿Quitarla?`)) return;
+  // Quita la fila que elijas; sus raps vuelven al banco.
+  function removeRow(id) {
+    if (state.order.length <= 1) return;
+    const inRow = state.containers[id].length;
+    if (inRow && !window.confirm(`La fila «${state.names[id]}» tiene ${inRow} rap(s). Volverán a «Raps sin clasificar». ¿Quitarla?`)) return;
     setSelectedId(null);
     setState((s) => ({
       ...s,
-      rowCount: s.rowCount - 1,
-      containers: { ...s.containers, [lastId]: [], bank: [...s.containers[lastId], ...s.containers.bank] },
+      order: s.order.filter((x) => x !== id),
+      containers: { ...s.containers, [id]: [], bank: [...s.containers[id], ...s.containers.bank] },
     }));
   }
+
+  // Sube (-1) o baja (+1) una fila.
+  function moveRow(id, delta) {
+    setState((s) => {
+      const i = s.order.indexOf(id);
+      const j = i + delta;
+      if (i < 0 || j < 0 || j >= s.order.length) return s;
+      const order = [...s.order];
+      [order[i], order[j]] = [order[j], order[i]];
+      return { ...s, order };
+    });
+  }
+
 
   const placedCount = raps.length - containers.bank.length;
   // Raps que salieron después de la última vez que guardaste.
@@ -335,14 +353,25 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         onDragCancel={() => setActiveId(null)}
       >
         <div className="tiers">
-          {tiers.map((t) => (
+          {tiers.map((t, idx) => (
             <div className="tier-row" key={t.id}>
               <div className="tier-label" style={{ background: t.color }}>
                 <NameBox
                   value={names[t.id]}
-                  label={`Nombre de la fila ${t.id.toUpperCase()}`}
+                  label={`Nombre de la fila ${names[t.id]}`}
                   onChange={(v) => setState((s) => ({ ...s, names: { ...s.names, [t.id]: v } }))}
                 />
+              </div>
+              <div className="tier-ctl">
+                <button className="ctl" onClick={() => moveRow(t.id, -1)} disabled={idx === 0} title="Subir fila" aria-label="Subir fila">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+                </button>
+                <button className="ctl" onClick={() => moveRow(t.id, 1)} disabled={idx === tiers.length - 1} title="Bajar fila" aria-label="Bajar fila">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </button>
+                <button className="ctl del" onClick={() => removeRow(t.id)} disabled={tiers.length <= 1} title="Quitar esta fila" aria-label="Quitar esta fila">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+                </button>
               </div>
               <DropZone id={t.id} ids={containers[t.id]} className="tier-drop" onClickZone={() => placeSelectedIn(t.id)}>
                 {containers[t.id].map((id) => (
@@ -354,9 +383,8 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         </div>
 
         <div className="tier-tools">
-          <button className="btn-ghost" onClick={addRow} disabled={state.rowCount >= MAX_ROWS}>+ Agregar fila</button>
-          <button className="btn-ghost" onClick={removeRow} disabled={state.rowCount <= 1}>− Quitar última fila</button>
-          <span className="muted">{state.rowCount} {state.rowCount === 1 ? 'fila' : 'filas'}</span>
+          <button className="btn-ghost" onClick={addRow} disabled={state.order.length >= MAX_ROWS}>+ Agregar fila</button>
+          <span className="muted">{state.order.length} {state.order.length === 1 ? 'fila' : 'filas'} · pasa el cursor por una fila para moverla o quitarla</span>
         </div>
 
         <div className="bank-head">
@@ -378,6 +406,7 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         title={title}
         names={state.names}
         rows={toPayload(state).rows}
+        order={state.order}
         rapById={rapById}
         description={state.description}
         onDescription={(v) => setState((s) => ({ ...s, description: v }))}

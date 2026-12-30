@@ -1,4 +1,4 @@
-import { DEFAULT_NAMES, DEFAULT_TIERS, rowCountOf } from './tiers.js';
+import { DEFAULT_NAMES, colorOf, orderOf } from './tiers.js';
 
 // Genera una imagen PNG con SOLO la tier list (como la de un tier maker): las filas con su nombre
 // y las miniaturas de los raps elegidos. Sin título, sin pie y sin márgenes. Las miniaturas se descargan como datos (fetch con CORS);
@@ -74,15 +74,14 @@ function drawCover(ctx, bmp, x, y, w, h) {
   ctx.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, x, y, w, h);
 }
 
-export async function buildTierImage({ names, rows, rapById }) {
+export async function buildTierImage({ names, rows, order, rapById }) {
   try { await Promise.all([document.fonts.load(`40px Bungee`), document.fonts.load(`16px Manrope`)]); } catch { /* sin fuentes: se usan las de respaldo */ }
 
-  const count = rowCountOf(rows);
-  const tiers = DEFAULT_TIERS.slice(0, count).map((t) => ({
-    ...t,
-    label: names?.[t.id] ?? DEFAULT_NAMES[t.id],
-    color: resolveColor(t.color),
-    items: (rows?.[t.id] || []).map((id) => rapById[id]).filter(Boolean),
+  const tiers = orderOf(rows, order).map((id) => ({
+    id,
+    label: names?.[id] ?? DEFAULT_NAMES[id],
+    color: resolveColor(colorOf(id)),
+    items: (rows?.[id] || []).map((rid) => rapById[rid]).filter(Boolean),
   }));
 
   // Miniaturas

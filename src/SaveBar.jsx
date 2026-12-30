@@ -9,7 +9,7 @@ const slug = (s) => String(s).replace(/ø/gi, 'o').normalize('NFD').replace(/[\u
 
 // Botón "Guardar" debajo de la tier list. Pide confirmación y la explicación del porqué.
 export default function SaveBar({
-  title, names, rows, rapById, description, onDescription, placedCount, published, dirty, onPublish, onLoadPublished,
+  title, names, rows, order, rapById, description, onDescription, placedCount, published, dirty, onPublish, onLoadPublished,
 }) {
   const identity = useIdentity();
   const [confirm, setConfirm] = useState(false);
@@ -46,7 +46,7 @@ export default function SaveBar({
   async function download() {
     setImgBusy(true); setImgMsg('');
     try {
-      const { blob, missing } = await buildTierImage({ names, rows, rapById });
+      const { blob, missing } = await buildTierImage({ names, rows, order, rapById });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -86,7 +86,7 @@ export default function SaveBar({
 
       {confirm && (
         <Modal title="¿Seguro?" wide onClose={() => !busy && setConfirm(false)}>
-          <TierPreview names={names} rows={rows} rapById={rapById} caption={`${title} · por ${identity?.name}`} />
+          <TierPreview names={names} rows={rows} order={order} rapById={rapById} caption={`${title} · por ${identity?.name}`} />
           <p>
             Vas a {published ? 'actualizar' : 'guardar'} tu <b>{title}</b> como <b>{identity?.name}</b>.
             {published ? ' Se conservará la versión anterior.' : ' Podrás editarla cuando quieras.'}
@@ -106,7 +106,7 @@ export default function SaveBar({
 
       {done && (
         <Modal title="¡Tu tier list quedó guardada!" wide onClose={() => setDone(false)}>
-          <TierPreview names={names} rows={rows} rapById={rapById} caption={`${title} · por ${identity?.name}`} />
+          <TierPreview names={names} rows={rows} order={order} rapById={rapById} caption={`${title} · por ${identity?.name}`} />
           <p>¿Qué quieres hacer ahora?</p>
           <div className="row">
             <button className="btn" disabled={imgBusy} onClick={download}>{imgBusy ? 'Creando imagen…' : 'Descargar imagen'}</button>

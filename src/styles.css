@@ -290,3 +290,24 @@ textarea.desc { width: 100%; resize: vertical; display: block; }
 /* ---------- Crédito bajo el título ---------- */
 .credit { margin: 2px 0 6px; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
 .credit b { font-weight: 400; color: var(--accent); }
+
+/* ---------- Controles de cada fila: subir, bajar, quitar (aparecen al acercar el cursor) ---------- */
+.tier-ctl {
+  flex: none; width: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: var(--bg-panel); border-right: 1px solid var(--line);
+}
+.tier-ctl .ctl {
+  display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
+  background: var(--bg-panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+  opacity: 0; transition: opacity .12s, color .12s, border-color .12s;
+}
+.tier-row:hover .tier-ctl .ctl, .tier-row:focus-within .tier-ctl .ctl { opacity: 1; }
+.tier-ctl .ctl:hover:not(:disabled) { color: var(--ink); border-color: var(--accent); }
+.tier-ctl .ctl.del:hover:not(:disabled) { color: var(--tier-s); border-color: var(--tier-s); }
+.tier-ctl .ctl:disabled { cursor: not-allowed; }
+.tier-row:hover .tier-ctl .ctl:disabled { opacity: .25; }
+@media (hover: none) {
+  .tier-ctl .ctl { opacity: .85; }
+  .tier-ctl .ctl:disabled { opacity: .25; }
+}
+@media (max-width: 600px) { .tier-ctl { width: 28px; } .tier-ctl .ctl { width: 22px; height: 22px; } }

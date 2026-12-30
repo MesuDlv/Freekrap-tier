@@ -76,7 +76,7 @@ export default function Community({ category, title, rapById, reloadKey, onEdit,
   const me = identity?.name.toLowerCase();
 
   return (
-    <section className="community">
+    <section className="community" id="comunidad">
       <h2 className="section-title">Tier lists de la comunidad</h2>
       <p className="muted">
         {items === null ? 'Cargando…' : `${items.length} ${items.length === 1 ? 'tier list' : 'tier lists'} de ${title.replace(/^Tier de /, '')} · las más votadas primero`}
@@ -101,7 +101,7 @@ export default function Community({ category, title, rapById, reloadKey, onEdit,
                 {own && <CardMenu onEdit={() => onEdit?.(it)} onDelete={() => removeList(it)} />}
               </header>
               {it.description && <p className="pdesc">{it.description}</p>}
-              <TierPreview names={it.data?.names} rows={it.data?.rows} rapById={rapById} />
+              <TierPreview names={it.data?.names} rows={it.data?.rows} order={it.data?.order} rapById={rapById} />
               <footer className="votes">
                 <button className={`vote up${my === 1 ? ' on' : ''}`} disabled={own || busyId === it.id} onClick={() => vote(it, 1)}
                   title={own ? 'No puedes votar tu propia tier list' : 'Me gusta'} aria-label={`Flecha arriba, ${it.ups} votos`}>

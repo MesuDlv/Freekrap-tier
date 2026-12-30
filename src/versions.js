@@ -1,9 +1,7 @@
-import { DEFAULT_TIERS } from './tiers.js';
-
 // { idRap: idFila } de una versión.
 const placement = (data) => {
   const m = {};
-  for (const t of DEFAULT_TIERS) for (const id of data?.rows?.[t.id] || []) m[id] = t.id;
+  for (const [rowId, ids] of Object.entries(data?.rows || {})) for (const id of ids || []) m[id] = rowId;
   return m;
 };
 

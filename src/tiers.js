@@ -1,8 +1,9 @@
 // Filas de la tier list. Empiezan 6 (S, A, B, C, D, F) y se pueden agregar hasta 12.
-// Las filas siempre son las primeras N de ROW_IDS; los colores van por posición.
+// Cada fila tiene un ID fijo (s, a, b, ...) y su color va con la fila: si la mueves, el color la acompaña.
+// El ORDEN de las filas se guarda aparte (`order`), así se pueden reordenar y borrar las que quieras.
 export const ROW_IDS = ['s', 'a', 'b', 'c', 'd', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
 export const MAX_ROWS = ROW_IDS.length;
-export const DEFAULT_ROWS = 6;
+export const DEFAULT_ORDER = ['s', 'a', 'b', 'c', 'd', 'f'];
 
 export const ROW_COLORS = [
   'var(--tier-s)', 'var(--tier-a)', 'var(--tier-b)', 'var(--tier-c)', 'var(--tier-d)', 'var(--tier-f)',
@@ -10,13 +11,16 @@ export const ROW_COLORS = [
 ];
 
 export const DEFAULT_NAMES = Object.fromEntries(ROW_IDS.map((id) => [id, id.toUpperCase()]));
-export const DEFAULT_TIERS = ROW_IDS.map((id, i) => ({ id, name: DEFAULT_NAMES[id], color: ROW_COLORS[i] }));
+export const colorOf = (id) => ROW_COLORS[ROW_IDS.indexOf(id)] ?? ROW_COLORS[0];
 
-// Cuántas filas tiene una tier list guardada: la posición más alta presente en `rows`
-// (así, aunque falte alguna fila intermedia, no se pierden raps de las siguientes).
-export function rowCountOf(rows) {
-  if (!rows) return DEFAULT_ROWS;
-  let n = 0;
-  ROW_IDS.forEach((id, i) => { if (id in rows) n = i + 1; });
-  return n || DEFAULT_ROWS;
+// Orden de las filas de una tier list guardada. Las nuevas traen `order`; las antiguas no
+// (se ordenan como S, A, B, ...). Solo cuenta lo que realmente exista en `rows`.
+export function orderOf(rows, order) {
+  const ok = (id) => ROW_IDS.includes(id) && rows && id in rows;
+  if (Array.isArray(order)) {
+    const o = order.filter((id, i) => ok(id) && order.indexOf(id) === i);
+    if (o.length) return o;
+  }
+  const legacy = ROW_IDS.filter(ok);
+  return legacy.length ? legacy : DEFAULT_ORDER;
 }
