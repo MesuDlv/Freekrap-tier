@@ -3,7 +3,7 @@ import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors,
   pointerWithin, closestCenter, useDroppable,
 } from '@dnd-kit/core';
-import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { SortableContext, arrayMove, rectSortingStrategy, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import SaveBar from './SaveBar.jsx';
 import Community from './Community.jsx';
@@ -145,10 +145,53 @@ function DropZone({ id, ids, className, onClickZone, children }) {
   );
 }
 
+const isRowId = (id) => String(id).startsWith('row:');
+
+// Al arrastrar una FILA solo cuentan las demás filas; al arrastrar un RAP solo cuentan las zonas de raps.
 const collision = (args) => {
-  const within = pointerWithin(args);
-  return within.length ? within : closestCenter(args);
+  const rowDrag = isRowId(args.active.id);
+  const a = { ...args, droppableContainers: args.droppableContainers.filter((c) => isRowId(c.id) === rowDrag) };
+  const within = pointerWithin(a); // la fila/rap cae donde está el cursor
+  return within.length ? within : closestCenter(a);
 };
+
+// Una fila de la tier list. El cuadro de color es el agarradero: mantenlo presionado y arrastra para moverla.
+function SortableRow({ id, color, index, total, onMove, onRemove, nameBox, children }) {
+  const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } = useSortable({ id: `row:${id}` });
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 6 : undefined,
+  };
+  return (
+    <div ref={setNodeRef} style={style} className={`tier-row${isDragging ? ' dragging' : ''}`}>
+      <div
+        ref={setActivatorNodeRef}
+        className="tier-label"
+        style={{ background: color }}
+        title="Mantén presionado y arrastra para subir o bajar esta fila"
+        {...listeners}
+      >
+        <span className="grip" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><circle cx="9" cy="6" r="1.8" /><circle cx="15" cy="6" r="1.8" /><circle cx="9" cy="12" r="1.8" /><circle cx="15" cy="12" r="1.8" /><circle cx="9" cy="18" r="1.8" /><circle cx="15" cy="18" r="1.8" /></svg>
+        </span>
+        {nameBox}
+      </div>
+      <div className="tier-ctl">
+        <button className="ctl" onClick={() => onMove(-1)} disabled={index === 0} title="Subir fila" aria-label="Subir fila">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+        </button>
+        <button className="ctl" onClick={() => onMove(1)} disabled={index === total - 1} title="Bajar fila" aria-label="Bajar fila">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        <button className="ctl del" onClick={onRemove} disabled={total <= 1} title="Quitar esta fila" aria-label="Quitar esta fila">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export default function TierMaker({ title, raps, storageKey, category, artistNames }) {
   const initial = useRef(null);
@@ -157,6 +200,7 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
   const identity = useIdentity();
   const [published, setPublished] = useState(null);
   const [activeId, setActiveId] = useState(null);
+  const [activeRow, setActiveRow] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const { containers, names } = state;
   const tiers = state.order.map((id) => ({ id, color: colorOf(id) }));
@@ -222,10 +266,14 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
     return who ? `${who} · ${rap.title}` : rap.title;
   };
 
-  function onDragStart(e) { setActiveId(e.active.id); setSelectedId(null); }
+  function onDragStart(e) {
+    setSelectedId(null);
+    if (isRowId(e.active.id)) setActiveRow(String(e.active.id).slice(4));
+    else setActiveId(e.active.id);
+  }
 
   function onDragOver({ active, over }) {
-    if (!over) return;
+    if (!over || isRowId(active.id)) return;
     setContainers((c) => {
       const from = findContainer(active.id, c);
       const to = findContainer(over.id, c);
@@ -242,6 +290,18 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
 
   function onDragEnd({ active, over }) {
     setActiveId(null);
+    setActiveRow(null);
+    if (isRowId(active.id)) { // se soltó una fila: queda en el lugar de la fila sobre la que se soltó
+      if (!over || !isRowId(over.id) || over.id === active.id) return;
+      const from = String(active.id).slice(4);
+      const to = String(over.id).slice(4);
+      setState((st) => {
+        const i = st.order.indexOf(from);
+        const j = st.order.indexOf(to);
+        return i < 0 || j < 0 ? st : { ...st, order: arrayMove(st.order, i, j) };
+      });
+      return;
+    }
     if (!over) return;
     setContainers((c) => {
       const from = findContainer(active.id, c);
@@ -350,41 +410,40 @@ export default function TierMaker({ title, raps, storageKey, category, artistNam
         onDragStart={onDragStart}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}
-        onDragCancel={() => setActiveId(null)}
+        onDragCancel={() => { setActiveId(null); setActiveRow(null); }}
       >
         <div className="tiers">
-          {tiers.map((t, idx) => (
-            <div className="tier-row" key={t.id}>
-              <div className="tier-label" style={{ background: t.color }}>
-                <NameBox
-                  value={names[t.id]}
-                  label={`Nombre de la fila ${names[t.id]}`}
-                  onChange={(v) => setState((s) => ({ ...s, names: { ...s.names, [t.id]: v } }))}
-                />
-              </div>
-              <div className="tier-ctl">
-                <button className="ctl" onClick={() => moveRow(t.id, -1)} disabled={idx === 0} title="Subir fila" aria-label="Subir fila">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
-                </button>
-                <button className="ctl" onClick={() => moveRow(t.id, 1)} disabled={idx === tiers.length - 1} title="Bajar fila" aria-label="Bajar fila">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-                </button>
-                <button className="ctl del" onClick={() => removeRow(t.id)} disabled={tiers.length <= 1} title="Quitar esta fila" aria-label="Quitar esta fila">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
-                </button>
-              </div>
-              <DropZone id={t.id} ids={containers[t.id]} className="tier-drop" onClickZone={() => placeSelectedIn(t.id)}>
-                {containers[t.id].map((id) => (
-                  <SortableTile key={id} rap={rapById[id]} selected={selectedId === id} onSelect={tapTile} />
-                ))}
-              </DropZone>
-            </div>
-          ))}
+          <SortableContext items={state.order.map((id) => `row:${id}`)} strategy={verticalListSortingStrategy}>
+            {tiers.map((t, idx) => (
+              <SortableRow
+                key={t.id}
+                id={t.id}
+                color={t.color}
+                index={idx}
+                total={tiers.length}
+                onMove={(d) => moveRow(t.id, d)}
+                onRemove={() => removeRow(t.id)}
+                nameBox={(
+                  <NameBox
+                    value={names[t.id]}
+                    label={`Nombre de la fila ${names[t.id]}`}
+                    onChange={(v) => setState((st) => ({ ...st, names: { ...st.names, [t.id]: v } }))}
+                  />
+                )}
+              >
+                <DropZone id={t.id} ids={containers[t.id]} className="tier-drop" onClickZone={() => placeSelectedIn(t.id)}>
+                  {containers[t.id].map((id) => (
+                    <SortableTile key={id} rap={rapById[id]} selected={selectedId === id} onSelect={tapTile} />
+                  ))}
+                </DropZone>
+              </SortableRow>
+            ))}
+          </SortableContext>
         </div>
 
         <div className="tier-tools">
           <button className="btn-ghost" onClick={addRow} disabled={state.order.length >= MAX_ROWS}>+ Agregar fila</button>
-          <span className="muted">{state.order.length} {state.order.length === 1 ? 'fila' : 'filas'} · pasa el cursor por una fila para moverla o quitarla</span>
+          <span className="muted">{state.order.length} {state.order.length === 1 ? 'fila' : 'filas'} · mantén presionado el cuadro de color y arrástralo para subir o bajar la fila · el botón − la quita</span>
         </div>
 
         <div className="bank-head">

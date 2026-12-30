@@ -311,3 +311,18 @@ textarea.desc { width: 100%; resize: vertical; display: block; }
   .tier-ctl .ctl:disabled { opacity: .25; }
 }
 @media (max-width: 600px) { .tier-ctl { width: 28px; } .tier-ctl .ctl { width: 22px; height: 22px; } }
+
+/* ---------- Arrastrar filas y hacer más visible que se pueden quitar ---------- */
+.tier-label { position: relative; cursor: grab; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.tier-label textarea { cursor: text; user-select: text; -webkit-user-select: text; }
+.tier-label .grip { position: absolute; top: 4px; left: 4px; color: rgba(10,9,18,.55); opacity: .55; pointer-events: none; line-height: 0; }
+.tier-row:hover .tier-label .grip { opacity: 1; }
+.tier-row.dragging { box-shadow: 0 10px 28px rgba(0,0,0,.6); outline: 2px solid var(--accent); background: var(--bg-panel); }
+.tier-row.dragging .tier-label { cursor: grabbing; }
+/* los botones se ven suaves siempre (el − algo más) y se destacan al acercar el cursor */
+.tier-ctl .ctl { opacity: .5; }
+.tier-ctl .ctl.del { opacity: .8; color: var(--tier-s); border-color: rgba(255,46,99,.45); }
+.tier-row:hover .tier-ctl .ctl, .tier-row:focus-within .tier-ctl .ctl { opacity: 1; }
+.tier-row:hover .tier-ctl .ctl:disabled, .tier-ctl .ctl:disabled { opacity: .2; }
+
+@media (hover: none) { .tier-ctl .ctl { opacity: .9; } .tier-ctl .ctl:disabled { opacity: .2; } }
