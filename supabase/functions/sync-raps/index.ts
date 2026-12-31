@@ -48,7 +48,10 @@ const CHANNELS: { key: string; name: string; type: string; value: string }[] = [
   { key: "srmecosst", name: "Sr Mecosst", type: "handle", value: "srmecosst" },
   { key: "diestock", name: "Diestock", type: "handle", value: "diestockoficial" },
   { key: "natzhu", name: "Nat Zhu", type: "handle", value: "natzhu." },
-  { key: "moonhani", name: "Moonhani", type: "handle", value: "moonhanis" }
+  { key: "moonhani", name: "Moonhani", type: "handle", value: "moonhanis" },
+  { key: "jhorzkov", name: "Jhorzkov", type: "handle", value: "Jhorzkov" },
+  { key: "azuhh", name: "Azuhh", type: "handle", value: "AzuhhMusic" },
+  { key: "skiro", name: "Skiro", type: "handle", value: "Skirorap" }
 ];
 
 // Videos que NO son canciones pero la API no distingue. Agrega IDs aquí.
