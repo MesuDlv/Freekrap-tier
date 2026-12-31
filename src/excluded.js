@@ -16,6 +16,7 @@ export const EXCLUDED_IDS = new Set([
 ]);
 
 export const EXCLUDED_TITLES = [
+  { channel: 'dexuz', contains: 'protagonistas (animes) trailer' }, // Dexuz – tráiler de "Legado", no es un rap
   // Solo el video del concierto: el título debe ser EXACTAMENTE este (otros raps que lo mencionen sí entran).
   { channel: 'srmecosst', exact: 'FREEK CHILE | SrMecossT' },
   { channel: 'darckstar', contains: 'ebenezer' }, // DarckStar – "EBENEZER - DarckStar (Animated Video)"
